@@ -1205,6 +1205,10 @@ _LVLS='esphome::select::Select* lvls[5]={id(sched_lvl1),id(sched_lvl2),id(sched_
 out.append('''button:
   # Soft heater restart — C.MI "restart kotła" = FLAG_RESET_MSK. Captured on the wire as a
   # single write of 1 to 0x0B53 (65 10 0B 53 00 01 02 01 00). Reboots the MSK controller (~30 s).
+  # Single shot: the MSK reboots instead of answering, so with retries on, modbus_controller resends the
+  # write after every send_wait_time and each resend that lands after the reboot resets the boiler again
+  # (5 resets with ESPHome's old 250 ms default, forum report 2026-11-22). Retries are off for this one
+  # write and restored once it has been given up on (delay > send_wait_time).
   - platform: template
     name: "Restart kotła (MSK)"
     id: heater_restart_btn
@@ -1213,11 +1217,15 @@ out.append('''button:
     on_press:
       - lambda: |-
           if (!id(esp_owns_bus)) return;
+          id(heater)->set_max_cmd_retries(0);   // never resend this write
           uint16_t wire = ((1 & 0xFF) << 8) | (1 >> 8);   // 0x0100 = LE(1), matches capture
           id(heater)->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
               id(heater), 0x0B53, 1, {wire}));
-          ESP_LOGW("restart", "FLAG_RESET_MSK -> 0x0B53=1 (soft heater reboot)");
+          ESP_LOGW("restart", "FLAG_RESET_MSK -> 0x0B53=1 (soft heater reboot, single shot)");
+      - delay: 5s
+      - lambda: 'id(heater)->set_max_cmd_retries(4);'   # ESPHome default
   # C.MG3 module restart — C.MI "restart modułu grzewczego" = single write of 1 to 0x0C12 (captured 2026-10-06).
+  # Single shot for the same reason as the MSK restart above.
   - platform: template
     name: "Restart modułu C.MG3"
     id: cmg3_restart_btn
@@ -1226,10 +1234,13 @@ out.append('''button:
     on_press:
       - lambda: |-
           if (!id(esp_owns_bus)) return;
+          id(cmg3)->set_max_cmd_retries(0);   // never resend this write
           uint16_t wire = ((1 & 0xFF) << 8) | (1 >> 8);
           id(cmg3)->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
               id(cmg3), 0x0C12, 1, {wire}));
-          ESP_LOGW("restart", "C.MG3 restart -> 0x0C12=1");
+          ESP_LOGW("restart", "C.MG3 restart -> 0x0C12=1 (single shot)");
+      - delay: 5s
+      - lambda: 'id(cmg3)->set_max_cmd_retries(4);'   # ESPHome default
   # On-demand WiFi site survey: blocking all-channel scan (~2 s loop stall, diagnostic use),
   # full list to the log at INFO, compact strongest-first summary into the "Skan WiFi" sensor.
   - platform: template
