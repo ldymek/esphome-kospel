@@ -171,6 +171,9 @@ Skip this entirely if you don't have Z-Wave radiator heads — everything above 
 
 All values little-endian **on the wire** (byte-swapped vs Modbus convention). Slaves: heater
 `0x65`, C.MG3 `0x69` (rejects coalesced wide reads — use single-register commands).
+Signed values (temperatures, curve offsets) are read as `U_WORD`, then the bytes are swapped and the
+result is cast to `int16_t` (`swap_signed()` in the generator). ESPHome's `S_WORD` would take the sign
+from the wrong byte.
 
 | Area | Registers |
 |---|---|
@@ -182,6 +185,7 @@ All values little-endian **on the wire** (byte-swapped vs Modbus convention). Sl
 | Clock | **broadcast**, address `0x00`, function `0x01`, every 60 s: `00 01 08 YY MM DD WD hh mm ss 00` + CRC (YY = year−2000, WD 0 = Monday). Sets the heater's and the C.MG3's clocks. Read-back: `0x0AF6…0x0AFC` (s, min, h, dow, day, month, year). **A direct write to `0x0AF6` is rejected with exception 2** — the C.MI never does it |
 | Heat-request relay | write 2 words to `0x0BAE` every ~10 s: idle `[0, 1]`; C.MG3 asking for heat `[T×10, 3]`, T = module setpoint + 5 K |
 | Heater state → C.MG3 | **broadcast**, address `0x00`, function `0x02`, 18 words every ~10 s — the module's only source of the boiler's room/outside temperature, room levels and mode |
+| Restart | heater: write 1 to `0x0B53` (the MSK reboots and never answers, so send it once, without retries); C.MG3: write 1 to `0x0C12` |
 | Identification | function `0x11` (Report Slave ID): heater answers `13 FF 00 01 32 01 14 01` → `01 32` = MSK 1.50, `01 14` = PW 1.20 (this is how the C.MI shows the program versions) |
 
 Some config registers only latch when the config word (`0x0B55`/`0x0B54`) is re-written in the
@@ -253,6 +257,15 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   are the final gate for every author.
 
 ## Changelog
+
+**v2.5.1 (2026-12-04)**
+- **Restart buttons fire exactly once.** The MSK reboots instead of answering the restart write, so
+  `modbus_controller` resent it up to `max_cmd_retries` (4) times, and every resend that landed after
+  the reboot restarted the boiler again (5 restarts with ESPHome's old 250 ms `send_wait_time`
+  default). Retries are now off for that one write and restored 5 s later. The C.MG3 restart button
+  gets the same fix. Reported and analysed on the HA forum.
+- Docs: how signed values are decoded (byte swap, then `int16_t`, not `S_WORD`) and the restart
+  registers.
 
 **v2.5 (2026-11-18)**
 - **Clock fixed:** the time is now sent as the C.MI does it — a once-a-minute broadcast (function `0x01`)

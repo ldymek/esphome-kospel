@@ -181,6 +181,9 @@ Pomiń spokojnie, jeśli nie masz głowic Z-Wave — wszystko powyżej działa b
 Wszystkie wartości little-endian **na drucie** (byte-swap względem konwencji Modbus). Slave'y:
 kocioł `0x65`, C.MG3 `0x69` (odrzuca szerokie scalone odczyty — używaj komend
 pojedynczo-rejestrowych).
+Wartości ze znakiem (temperatury, przesunięcia krzywej) czytamy jako `U_WORD`, potem zamieniamy bajty
+i rzutujemy wynik na `int16_t` (`swap_signed()` w generatorze). `S_WORD` w ESPHome wziąłby znak
+z niewłaściwego bajtu.
 
 | Obszar | Rejestry |
 |---|---|
@@ -192,6 +195,7 @@ pojedynczo-rejestrowych).
 | Zegar | **broadcast**, adres `0x00`, funkcja `0x01`, co 60 s: `00 01 08 RR MM DD DT gg mm ss 00` + CRC (RR = rok−2000, DT 0 = poniedziałek). Ustawia zegar kotła i C.MG3. Odczyt: `0x0AF6…0x0AFC` (s, min, godz., dz. tyg., dzień, miesiąc, rok). **Bezpośredni zapis do `0x0AF6` kocioł odrzuca wyjątkiem 2** — C.MI nigdy tego nie robi |
 | Przekaźnik żądania ciepła | zapis 2 słów do `0x0BAE` co ~10 s: spoczynek `[0, 1]`; C.MG3 chce ciepła `[T×10, 3]`, T = nastawa modułu + 5 K |
 | Stan kotła → C.MG3 | **broadcast**, adres `0x00`, funkcja `0x02`, 18 słów co ~10 s — jedyne źródło, z którego moduł zna temperaturę pokojową/zewnętrzną, poziomy pokojowe i tryb kotła |
+| Restart | kocioł: zapis 1 do `0x0B53` (MSK restartuje się i nigdy nie odpowiada, więc wysyłaj raz, bez ponowień); C.MG3: zapis 1 do `0x0C12` |
 | Identyfikacja | funkcja `0x11` (Report Slave ID): kocioł odpowiada `13 FF 00 01 32 01 14 01` → `01 32` = MSK 1.50, `01 14` = PW 1.20 (stąd C.MI pokazuje wersje programu) |
 
 Część rejestrów konfiguracyjnych zatrzaskuje się tylko, gdy słowo konfiguracyjne
@@ -264,6 +268,16 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   są ostatnią bramką dla każdego autora.
 
 ## Historia zmian
+
+**v2.5.1 (2026-12-04)**
+- **Przyciski restartu działają dokładnie raz.** MSK restartuje się zamiast odpowiedzieć na zapis
+  restartu, więc `modbus_controller` ponawiał go do `max_cmd_retries` (4) razy, a każde ponowienie,
+  które dotarło po restarcie, restartowało kocioł znowu (5 restartów przy starym domyślnym
+  `send_wait_time` 250 ms w ESPHome). Teraz ponowienia są wyłączone dla tego jednego zapisu
+  i przywracane po 5 s. Przycisk restartu C.MG3 dostał tę samą poprawkę. Zgłoszone
+  i przeanalizowane na forum HA.
+- Dokumentacja: jak dekodowane są wartości ze znakiem (zamiana bajtów, potem `int16_t`, nie
+  `S_WORD`) oraz rejestry restartu.
 
 **v2.5 (2026-11-18)**
 - **Naprawiony zegar:** czas idzie tak jak z C.MI — broadcastem raz na minutę (funkcja `0x01`) — zamiast
