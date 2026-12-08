@@ -174,6 +174,10 @@ All values little-endian **on the wire** (byte-swapped vs Modbus convention). Sl
 Signed values (temperatures, curve offsets) are read as `U_WORD`, then the bytes are swapped and the
 result is cast to `int16_t` (`swap_signed()` in the generator). ESPHome's `S_WORD` would take the sign
 from the wrong byte.
+The heater accepts wide reads, so the generator polls it in 5 block reads (`0x0AF7…0x0AF8`,
+`0x0B32…0x0B8D`, `0x0C94…0x0C9A`, `0x0D16…0x0D1C`, `0x0D98…0x0D9E`). Every heater item after the
+first in a block has `reuse_previous_range: true`, so ESPHome reads the unused registers in the gaps
+and ignores them.
 
 | Area | Registers |
 |---|---|
@@ -257,6 +261,17 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   are the final gate for every author.
 
 ## Changelog
+
+**v2.5.2 (2026-12-08)**
+- **The heater is read in 5 requests instead of 20.** Every heater item in one of five register
+  blocks now has `reuse_previous_range: true` (the first item of each block has `false`), so ESPHome
+  reads across the address gaps instead of starting a new request at each one. Heater requests on
+  the bus drop from 120 to 30 per minute. The flag only joins an item to the range directly before
+  it, so it has to be on every item after a gap. The C.MG3 still gets one register per request.
+  Suggested on the HA forum; tested for 30 minutes with no errors (176 of 176 reads of 92 registers
+  succeeded, about 0.44 s each).
+- Needs ESPHome 2026.9 or newer, as v2.5.1 already did (older versions don't know
+  `reuse_previous_range`).
 
 **v2.5.1 (2026-12-04)**
 - **Restart buttons fire exactly once.** The MSK reboots instead of answering the restart write, so

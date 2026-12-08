@@ -41,6 +41,9 @@ pip install esphome                       # albo później add-on ESPHome Device
 cp secrets.yaml.example secrets.yaml      # uzupełnij wifi + wygeneruj klucze wg komentarzy
 ```
 
+Potrzebujesz ESPHome 2026.9 lub nowszego: wygenerowany config używa `reuse_previous_range`, którego
+starsze wersje nie znają.
+
 Otwórz `gen_master.py` i przejrzyj znaczniki `EDIT ME`:
 
 - blok `manual_ip:` — statyczne IP/gateway dla **Twojej** sieci (albo usuń blok, żeby użyć DHCP)
