@@ -184,6 +184,10 @@ pojedynczo-rejestrowych).
 Wartości ze znakiem (temperatury, przesunięcia krzywej) czytamy jako `U_WORD`, potem zamieniamy bajty
 i rzutujemy wynik na `int16_t` (`swap_signed()` w generatorze). `S_WORD` w ESPHome wziąłby znak
 z niewłaściwego bajtu.
+Kocioł przyjmuje szerokie odczyty, więc generator czyta go w 5 blokach (`0x0AF7…0x0AF8`,
+`0x0B32…0x0B8D`, `0x0C94…0x0C9A`, `0x0D16…0x0D1C`, `0x0D98…0x0D9E`). Każdy element kotła po
+pierwszym w bloku ma `reuse_previous_range: true`, więc ESPHome czyta nieużywane rejestry w lukach
+i je pomija.
 
 | Obszar | Rejestry |
 |---|---|
@@ -268,6 +272,17 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   są ostatnią bramką dla każdego autora.
 
 ## Historia zmian
+
+**v2.5.2 (2026-12-08)**
+- **Kocioł jest czytany w 5 zapytaniach zamiast 20.** Każdy element kotła w jednym z pięciu bloków
+  rejestrów ma teraz `reuse_previous_range: true` (pierwszy element bloku ma `false`), więc ESPHome
+  czyta przez luki w adresach, zamiast zaczynać nowe zapytanie przy każdej z nich. Zapytań do kotła
+  na magistrali jest 30 na minutę zamiast 120. Flaga dołącza element tylko do zakresu tuż przed nim,
+  więc musi być na każdym elemencie po luce. C.MG3 nadal dostaje jeden rejestr na zapytanie.
+  Propozycja z forum HA; 30-minutowy test bez błędów (176 ze 176 odczytów 92 rejestrów udanych,
+  ok. 0,44 s każdy).
+- Wymaga ESPHome 2026.9 lub nowszego, tak jak już v2.5.1 (starsze wersje nie znają
+  `reuse_previous_range`).
 
 **v2.5.1 (2026-12-04)**
 - **Przyciski restartu działają dokładnie raz.** MSK restartuje się zamiast odpowiedzieć na zapis

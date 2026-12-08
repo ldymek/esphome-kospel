@@ -799,6 +799,21 @@ else id(heater_mode).publish_state("off");''',
  wp_pub("heater_mode","((m>>5)&1)?2.0f:(((m>>3)&1)?1.0f:0.0f)",
         'id(heater_mode).publish_state(nv>1.5f?"winter":(nv>0.5f?"summer":"off"));'))
 
+# Heater (MSK) read blocks: each block below is ONE Modbus read. Every heater item in a block joins the range
+# before it with reuse_previous_range: true (ESPHome 2026.9+), reading the unused registers in between; the
+# block's first item starts a new range (false). Without this ESPHome splits at every address gap (20 reads
+# per poll instead of 5). Keep blocks <= 125 registers (protocol limit; ESPHome splits with a warning beyond).
+# The C.MG3 is NOT blocked: it rejects wide reads, so every C.MG3 item keeps reuse_previous_range: false.
+HEATER_READ_BLOCKS=((0x0AF7,0x0AF8),(0x0B32,0x0B8D),(0x0C94,0x0C9A),(0x0D16,0x0D1C),(0x0D98,0x0D9E))
+_heater_regs=sorted({r for r,*_ in MON}|{r for r,*_ in RAWDIAG}|
+                    {r for d,r,*_ in CONTROLS if d=="heater"}|{r for d,r,*_ in SELECTS if d=="heater"})
+_block_first={min(r for r in _heater_regs if a<=r<=b) for a,b in HEATER_READ_BLOCKS if any(a<=r<=b for r in _heater_regs)}
+_outside=[r for r in _heater_regs if not any(a<=r<=b for a,b in HEATER_READ_BLOCKS)]
+if _outside: print("NOTE heater registers outside HEATER_READ_BLOCKS (read on their own):", ", ".join(f"0x{r:04X}" for r in _outside))
+def heater_range(reg):
+    if not any(a<=reg<=b for a,b in HEATER_READ_BLOCKS): return ""
+    return "\n    reuse_previous_range: "+("false" if reg in _block_first else "true")
+
 out=[HEAD, "sensor:"]
 for reg,idn,name,scale,fault,unit,dclass in MON:
     s=f"""  - platform: modbus_controller
@@ -807,7 +822,7 @@ for reg,idn,name,scale,fault,unit,dclass in MON:
     name: "{name}"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD"""
+    value_type: U_WORD{heater_range(reg)}"""
     if unit: s+=f'\n    unit_of_measurement: "{unit}"'
     if dclass: s+=f'\n    device_class: {dclass}'
     s+="\n    state_class: measurement"
@@ -824,7 +839,7 @@ for reg,idn,name in RAWDIAG:
     name: "{name}"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD
+    value_type: U_WORD{heater_range(reg)}
     entity_category: diagnostic
     filters:
       {swap_uint()}"""
@@ -918,7 +933,7 @@ for dev,reg,idn,name,vmin,vmax,step,scale,unit in CONTROLS:
     address: 0x{reg:04X}
     value_type: U_WORD
     entity_category: diagnostic"""
-    if dev=="cmg3": s+="\n    reuse_previous_range: false"   # C.MG3 rejects wide coalesced reads (flag on every cmg3 entity = isolated ranges)
+    s+="\n    reuse_previous_range: false" if dev=="cmg3" else heater_range(reg)   # C.MG3 rejects wide reads (isolated); heater joins its read block
     if unit: s+=f'\n    unit_of_measurement: "{unit}"'
     s+=f"\n    filters:\n      {swap_signed(sc,False)}"
     # sync the writable control to the live device value (publish_state does NOT fire set_action),
@@ -933,7 +948,7 @@ for dev,reg,idn,name,opts in SELECTS:
     register_type: holding
     address: 0x{reg:04X}
     value_type: U_WORD
-    entity_category: diagnostic{chr(10)+'    reuse_previous_range: false' if dev=='cmg3' else ''}
+    entity_category: diagnostic{chr(10)+'    reuse_previous_range: false' if dev=='cmg3' else heater_range(reg)}
     filters:
       {swap_uint()}"""
     chain="".join(('if' if i==0 else 'else if')+f'(i=={i}) id({idn}_set).publish_state("{o}"); ' for i,o in enumerate(opts))
