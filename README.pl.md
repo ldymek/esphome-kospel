@@ -273,6 +273,13 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
 
 ## Historia zmian
 
+**v2.5.3 (2026-12-12)**
+- **Czytelniejsze opisy błędów w „Heater error”.** Bity 4, 8 i 9 słowa błędów `0x0B52` podają
+  teraz przyczynę z instrukcji serwisowej Kospela: bit 4 „czujnik T na płycie MSK” (czujnik
+  temperatury na płycie MSK, nie czujnik pokojowy), bit 8 „niskie ciśnienie (<0,6 bar)” (ciśnienie
+  wody grzewczej poniżej 0,6 bar), bit 9 „pompa CO lub jej bezpiecznik” (pompa obiegowa albo jej
+  bezpiecznik na płycie). Z forum HA.
+
 **v2.5.2 (2026-12-08)**
 - **Kocioł jest czytany w 5 zapytaniach zamiast 20.** Każdy element kotła w jednym z pięciu bloków
   rejestrów ma teraz `reuse_previous_range: true` (pierwszy element bloku ma `false`), więc ESPHome
