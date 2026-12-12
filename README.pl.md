@@ -181,9 +181,9 @@ Pomiń spokojnie, jeśli nie masz głowic Z-Wave — wszystko powyżej działa b
 Wszystkie wartości little-endian **na drucie** (byte-swap względem konwencji Modbus). Slave'y:
 kocioł `0x65`, C.MG3 `0x69` (odrzuca szerokie scalone odczyty — używaj komend
 pojedynczo-rejestrowych).
-Wartości ze znakiem (temperatury, przesunięcia krzywej) czytamy jako `U_WORD`, potem zamieniamy bajty
-i rzutujemy wynik na `int16_t` (`swap_signed()` w generatorze). `S_WORD` w ESPHome wziąłby znak
-z niewłaściwego bajtu.
+Odczyty używają typów ESPHome z zamianą bajtów (2026.8+): `S_WORD_S` dla wartości ze znakiem
+(temperatury, przesunięcia krzywej) i `U_WORD_S` dla słów stanu i liczników. Zwykły `S_WORD` wziąłby
+znak z niewłaściwego bajtu. Zapisy składają słowo z zamienionymi bajtami w generatorze.
 Kocioł przyjmuje szerokie odczyty, więc generator czyta go w 5 blokach (`0x0AF7…0x0AF8`,
 `0x0B32…0x0B8D`, `0x0C94…0x0C9A`, `0x0D16…0x0D1C`, `0x0D98…0x0D9E`). Każdy element kotła po
 pierwszym w bloku ma `reuse_previous_range: true`, więc ESPHome czyta nieużywane rejestry w lukach
@@ -272,6 +272,17 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   są ostatnią bramką dla każdego autora.
 
 ## Historia zmian
+
+**v2.6 (2026-12-12)**
+- **Słowa są czytane jako `S_WORD_S` / `U_WORD_S`.** ESPHome 2026.8 dodał typy, które zamieniają
+  dwa bajty rejestru, czyli dokładnie tak, jak Kospel wysyła swoje słowa. Używa ich teraz wszystkie
+  86 odczytów, więc lambda zamieniająca bajty przy każdym czujniku zniknęła, a wygenerowany YAML
+  jest krótszy o ok. 280 linii. Skalowanie to zwykły filtr `multiply`; sprawdzanie błędu czujników
+  temperatury (surowa wartość -1000 lub mniejsza jest odrzucana) zostaje jako jednolinijkowa lambda.
+  Zapisy nadal same składają słowo na drut. Propozycja z forum HA. Test na MSK 1.50 / PW 1.20:
+  wszystkie 238 encji identyczne przed i po wgraniu (w tym temperatura zewnętrzna -0,2 °C), potem
+  30 minut bez błędów.
+- Nadal wymaga ESPHome 2026.9 lub nowszego.
 
 **v2.5.3 (2026-12-12)**
 - **Czytelniejsze opisy błędów w „Heater error”.** Bity 4, 8 i 9 słowa błędów `0x0B52` podają

@@ -171,9 +171,9 @@ Skip this entirely if you don't have Z-Wave radiator heads — everything above 
 
 All values little-endian **on the wire** (byte-swapped vs Modbus convention). Slaves: heater
 `0x65`, C.MG3 `0x69` (rejects coalesced wide reads — use single-register commands).
-Signed values (temperatures, curve offsets) are read as `U_WORD`, then the bytes are swapped and the
-result is cast to `int16_t` (`swap_signed()` in the generator). ESPHome's `S_WORD` would take the sign
-from the wrong byte.
+Reads use ESPHome's byte-swapped value types (2026.8+): `S_WORD_S` for signed values (temperatures,
+curve offsets) and `U_WORD_S` for status words and counters. Plain `S_WORD` would take the sign from
+the wrong byte. Writes build the swapped wire word in the generator.
 The heater accepts wide reads, so the generator polls it in 5 block reads (`0x0AF7…0x0AF8`,
 `0x0B32…0x0B8D`, `0x0C94…0x0C9A`, `0x0D16…0x0D1C`, `0x0D98…0x0D9E`). Every heater item after the
 first in a block has `reuse_previous_range: true`, so ESPHome reads the unused registers in the gaps
@@ -261,6 +261,16 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   are the final gate for every author.
 
 ## Changelog
+
+**v2.6 (2026-12-12)**
+- **Words are read with `S_WORD_S` / `U_WORD_S`.** ESPHome 2026.8 added value types that swap the two
+  bytes of a register, which is exactly how the Kospel sends its words. All 86 sensor reads use them
+  now, so the byte-swap lambda on every sensor is gone and the generated YAML is about 280 lines
+  shorter. Scaling is a plain `multiply` filter; the fault check on temperatures (a raw value of
+  -1000 or less is dropped) stays as a one-line lambda. Writes still build the wire word themselves.
+  Suggested on the HA forum. Tested on MSK 1.50 / PW 1.20: all 238 entities identical before and
+  after the flash (including an outside temperature of -0.2 °C), then 30 minutes with no errors.
+- Still needs ESPHome 2026.9 or newer.
 
 **v2.5.3 (2026-12-12)**
 - **Clearer fault labels in "Heater error".** Bits 4, 8 and 9 of the error word `0x0B52` now say
