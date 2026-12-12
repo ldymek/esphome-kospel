@@ -473,7 +473,7 @@ id(cfg_dis_auto_ctl).publish_state(((c>>7)&1)!=0);
 id(cfg_pump_venting_ctl).publish_state(((c>>13)&1)!=0);''',
  "error_code":'''uint16_t e=(uint16_t)x;
 if(e==0){ id(error_text).publish_state("OK"); return; }
-const char* n[]={"EEPROM","czujnik T wej.","czujnik T wyj.","czujnik T zasobnika","czujnik T wewn.","czujnik T zewn.","czujnik T pokojowej","słaba bateria","ciśnienie","pompa CO","zawór CO","zawór CWU"};
+const char* n[]={"EEPROM","czujnik T wej.","czujnik T wyj.","czujnik T zasobnika","czujnik T na płycie MSK","czujnik T zewn.","czujnik T pokojowej","słaba bateria","niskie ciśnienie (<0,6 bar)","pompa CO lub jej bezpiecznik","zawór CO","zawór CWU"};
 std::string t;
 for(int i=0;i<12;i++){ if((e>>i)&1){ if(!t.empty()) t+=", "; t+=n[i]; } }
 if(t.empty()) t="Błąd "+std::to_string(e);

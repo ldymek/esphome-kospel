@@ -262,6 +262,13 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
 
 ## Changelog
 
+**v2.5.3 (2026-12-12)**
+- **Clearer fault labels in "Heater error".** Bits 4, 8 and 9 of the error word `0x0B52` now say
+  what Kospel's service manual gives as the cause: bit 4 "czujnik T na płycie MSK" (the temperature
+  sensor on the MSK board, not a room sensor), bit 8 "niskie ciśnienie (<0,6 bar)" (heating-water
+  pressure below 0.6 bar), bit 9 "pompa CO lub jej bezpiecznik" (the circulation pump or its fuse on
+  the board). From the HA forum.
+
 **v2.5.2 (2026-12-08)**
 - **The heater is read in 5 requests instead of 20.** Every heater item in one of five register
   blocks now has `reuse_previous_range: true` (the first item of each block has `false`), so ESPHome
