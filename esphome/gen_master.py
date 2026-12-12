@@ -415,14 +415,17 @@ BITS = [] and [
  (0x0B54,13,"pump_venting","Heater pump venting","config2_word"),
 ]
 
-def swap_signed(scale, fault):
-    l=["- lambda: |-",
-       "          uint16_t v=(uint16_t)x; v=((v&0xFF)<<8)|(v>>8); int16_t s=(int16_t)v;"]
-    if fault: l.append("          if (s <= -1000) return NAN;")
-    l.append(f"          return s * {float(scale)}f;")   # float() so scale=1 -> 1.0f (valid literal)
-    return "\n        ".join(l)
-def swap_uint():
-    return "- lambda: |-\n          uint16_t v=(uint16_t)x; return ((v&0xFF)<<8)|(v>>8);"
+# The Kospel devices send every 16-bit word little-endian (low byte first). ESPHome 2026.8+ reads
+# that directly: value_type S_WORD_S (signed) or U_WORD_S (unsigned) swaps the two bytes, so the
+# sensors need no byte-swap lambda. Writes still build the wire word themselves (see wireV below).
+def s16_filters(scale, fault):
+    """Filters for an S_WORD_S read: the scale and, for a sensor that reports a fault as a raw
+    value <= -1000 (-100.0 °C), a NaN that filter_out drops, so HA keeps the last good value."""
+    items=[]
+    if fault: items.append(f"- lambda: |-\n          return x <= -1000 ? NAN : x * {float(scale)}f;")
+    elif float(scale)!=1.0: items.append(f"- multiply: {float(scale)}")
+    if fault: items.append("- filter_out: nan")
+    return ("\n    filters:"+"".join("\n      "+i for i in items)) if items else ""
 
 # Human-readable TEXT sensors (like the C.MI showed), published from source registers.
 TEXT_SENSORS=[
@@ -822,13 +825,11 @@ for reg,idn,name,scale,fault,unit,dclass in MON:
     name: "{name}"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD{heater_range(reg)}"""
+    value_type: S_WORD_S{heater_range(reg)}"""
     if unit: s+=f'\n    unit_of_measurement: "{unit}"'
     if dclass: s+=f'\n    device_class: {dclass}'
     s+="\n    state_class: measurement"
-    s+=f"\n    filters:\n      {swap_signed(scale,fault)}"
-    # drop transient fault reads (NaN) so HA keeps the last good value instead of going unavailable
-    if fault: s+="\n      - filter_out: nan"
+    s+=s16_filters(scale,fault)
     if idn in TEXTHOOKS: s+=onval_block(TEXTHOOKS[idn])
     elif idn in SYNC: s+=onval_block(wp_pub(SYNC[idn],"x",f"id({SYNC[idn]}).publish_state(x);"))
     out.append(s)
@@ -839,10 +840,8 @@ for reg,idn,name in RAWDIAG:
     name: "{name}"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD{heater_range(reg)}
-    entity_category: diagnostic
-    filters:
-      {swap_uint()}"""
+    value_type: U_WORD_S{heater_range(reg)}
+    entity_category: diagnostic"""
     if idn in TEXTHOOKS: s+=onval_block(TEXTHOOKS[idn])
     out.append(s)
 # C.MG3 circuit setpoint (CIRCUIT_FACTOR_SETTING, °C x10): the module's own decision. 20.0 = idle
@@ -853,13 +852,11 @@ out.append(f"""  - platform: modbus_controller
     name: "C.MG3 nastawa obiegu"
     register_type: holding
     address: 0x0B45
-    value_type: U_WORD
+    value_type: S_WORD_S
     unit_of_measurement: "°C"
     device_class: temperature
     state_class: measurement
-    reuse_previous_range: false
-    filters:
-      {swap_signed(0.1, False)}""")
+    reuse_previous_range: false{s16_filters(0.1, False)}""")
 # C.MG3 live status (from the local low-level app, 2026-10-07): circuit temp 0x0B46 (0 = circuit not
 # running), pump 0x0B4C b0, sensor error 0x0B50 b0, status 0x0B52 (b1 RP input, b2 heating-off,
 # b3 alert = setpoint not reached, b5 turbo), operating mode 0x0B56 (1 = roboczy), and the module's
@@ -870,27 +867,22 @@ out.append(f"""  - platform: modbus_controller
     name: "C.MG3 temp. obiegu"
     register_type: holding
     address: 0x0B46
-    value_type: U_WORD
+    value_type: S_WORD_S
     unit_of_measurement: "°C"
     device_class: temperature
     state_class: measurement
-    reuse_previous_range: false
-    filters:
-      {swap_signed(0.1, False)}
+    reuse_previous_range: false{s16_filters(0.1, False)}
   - platform: modbus_controller
     modbus_controller_id: cmg3
     id: cmg3_source_outside
     name: "C.MG3 temp. zewn. (kopia ze źródła)"
     register_type: holding
     address: 0x0C68
-    value_type: U_WORD
+    value_type: S_WORD_S
     unit_of_measurement: "°C"
     device_class: temperature
     entity_category: diagnostic
-    reuse_previous_range: false
-    filters:
-      {swap_signed(0.1, True)}
-      - filter_out: nan""")
+    reuse_previous_range: false{s16_filters(0.1, True)}""")
 for reg,idn,name in [(0x0B4C,"cmg3_pump_word","C.MG3 słowo pompy"),(0x0B50,"cmg3_error_word","C.MG3 słowo błędów"),
                      (0x0B52,"cmg3_status_word","C.MG3 słowo stanu"),(0x0B56,"cmg3_operating_mode_raw","C.MG3 tryb pracy (raw)")]:
     out.append(f"""  - platform: modbus_controller
@@ -899,11 +891,9 @@ for reg,idn,name in [(0x0B4C,"cmg3_pump_word","C.MG3 słowo pompy"),(0x0B50,"cmg
     name: "{name}"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD
+    value_type: U_WORD_S
     entity_category: diagnostic
-    reuse_previous_range: false
-    filters:
-      {swap_uint()}""")
+    reuse_previous_range: false""")
 # C.MG3 read-only diagnostic (config/flags word). The writable C.MG3 controls (curve number/
 # shift, max supply, hand temp, regulation) are generated from CONTROLS/SELECTS below.
 out.append(f"""  - platform: modbus_controller
@@ -912,11 +902,9 @@ out.append(f"""  - platform: modbus_controller
     name: "C.MG3 config word"
     register_type: holding
     address: 0x0B54
-    value_type: U_WORD
+    value_type: U_WORD_S
     entity_category: diagnostic
     reuse_previous_range: false
-    filters:
-      {swap_uint()}
     on_value:
       - lambda: |-
           uint16_t c=(uint16_t)x;
@@ -931,11 +919,11 @@ for dev,reg,idn,name,vmin,vmax,step,scale,unit in CONTROLS:
     name: "{name} (read)"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD
+    value_type: S_WORD_S
     entity_category: diagnostic"""
     s+="\n    reuse_previous_range: false" if dev=="cmg3" else heater_range(reg)   # C.MG3 rejects wide reads (isolated); heater joins its read block
     if unit: s+=f'\n    unit_of_measurement: "{unit}"'
-    s+=f"\n    filters:\n      {swap_signed(sc,False)}"
+    s+=s16_filters(sc,False)
     # sync the writable control to the live device value (publish_state does NOT fire set_action),
     # guarded by the pending framework (no snap-back while a write is in flight)
     s+="\n    on_value:\n      - lambda: |-\n          "+wp_pub(f"{idn}_set","x",f"id({idn}_set).publish_state(x);")
@@ -947,10 +935,8 @@ for dev,reg,idn,name,opts in SELECTS:
     name: "{name} (read)"
     register_type: holding
     address: 0x{reg:04X}
-    value_type: U_WORD
-    entity_category: diagnostic{chr(10)+'    reuse_previous_range: false' if dev=='cmg3' else heater_range(reg)}
-    filters:
-      {swap_uint()}"""
+    value_type: U_WORD_S
+    entity_category: diagnostic{chr(10)+'    reuse_previous_range: false' if dev=='cmg3' else heater_range(reg)}"""
     chain="".join(('if' if i==0 else 'else if')+f'(i=={i}) id({idn}_set).publish_state("{o}"); ' for i,o in enumerate(opts))
     guarded=wp_pub(f"{idn}_set","(float)i","pub();")
     s+=f"\n    on_value:\n      - lambda: |-\n          int i=(int)x; auto pub=[&](){{ {chain} }}; {guarded}"
