@@ -488,7 +488,12 @@ id(pump_type_text).publish_state(s); id(pump_type_ctl).publish_state(s);''',
 id(pump_reg_text).publish_state(s); id(pump_reg_ctl).publish_state(s);''',
  "pump_lift_ro":'''int i=(int)x; const char* o[]={"3.0","4.0","5.0","6.0","7.0","7.5"};
 std::string s=(i>=0&&i<6)?std::string(o[i]):"?";
-id(pump_lift_text).publish_state(s+" kPa"); id(pump_lift_ctl).publish_state(s);''',
+// The pump head is set in metres of water (1 m = 9.80665 kPa). The text shows both units; the
+// numeric sensor is a pressure in kPa, so HA can show it in any pressure unit the user picks.
+if(i>=0&&i<6){ float kpa=atof(o[i])*9.80665f; char b[32]; snprintf(b,sizeof(b),"%s m (%.1f kPa)",o[i],kpa);
+  id(pump_lift_text).publish_state(b); id(pump_head_kpa).publish_state(kpa); }
+else { id(pump_lift_text).publish_state("?"); id(pump_head_kpa).publish_state(NAN); }
+id(pump_lift_ctl).publish_state(s);''',
  "disinfection_day":'''int d=(int)x; const char* dn[]={"Poniedziałek","Wtorek","Środa","Czwartek","Piątek","Sobota","Niedziela"};
 id(disinfection_day_text).publish_state((d>=0&&d<7)?std::string(dn[d]):std::string("—"));''',
  "disinfection_start_min":'''int m=(int)x; char b[8]; if(m<0||m>1439){id(disinfection_start_text).publish_state("—");}
@@ -970,7 +975,14 @@ out.append('''  - platform: template
       return (float) ((millis() - id(trv_last_ok)) / 1000UL);
   - platform: wifi_signal
     name: "WiFi RSSI"
-    update_interval: 60s''')
+    update_interval: 60s
+  - platform: template
+    id: pump_head_kpa
+    name: "Heater pump head"
+    unit_of_measurement: "kPa"
+    device_class: pressure
+    accuracy_decimals: 1
+    update_interval: never''')
 
 out.append("text_sensor:")
 for idn,name in TEXT_SENSORS:

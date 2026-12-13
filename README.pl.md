@@ -273,6 +273,15 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
 
 ## Historia zmian
 
+**v2.6.1 (2026-12-13)**
+- **Wysokość podnoszenia pompy jest w metrach.** Instrukcja serwisowa podaje ją w metrach słupa wody
+  („h – wysokość podnoszenia [m]”); firmware podpisywał ją jako kPa, więc „7.5 kPa” oznaczało
+  naprawdę 7,5 m (73,5 kPa). Tekst „Heater pump lift” pokazuje teraz obie jednostki, np.
+  `7.5 m (73.5 kPa)`. Nowy czujnik „Heater pump head” podaje tę samą wartość jako ciśnienie w kPa,
+  więc w ustawieniach encji w HA można wybrać jednostkę wyświetlania (bar, mbar, psi…). Select
+  zachowuje swoje opcje (3.0 … 7.5), więc istniejące automatyzacje działają dalej. Dzięki dla forum
+  za wskazanie instrukcji (to instrukcja Viessmann Vitotron 100 VMN3, czyli ten sam kocioł).
+
 **v2.6 (2026-12-12)**
 - **Słowa są czytane jako `S_WORD_S` / `U_WORD_S`.** ESPHome 2026.8 dodał typy, które zamieniają
   dwa bajty rejestru, czyli dokładnie tak, jak Kospel wysyła swoje słowa. Używa ich teraz wszystkie
