@@ -262,6 +262,15 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
 
 ## Changelog
 
+**v2.6.1 (2026-12-13)**
+- **Pump head is shown in metres.** The service manual gives the pump head in metres of water
+  ("h – pump head [m]"); the firmware labelled it kPa, so "7.5 kPa" really meant 7.5 m (73.5 kPa).
+  The "Heater pump lift" text now shows both units, e.g. `7.5 m (73.5 kPa)`. A new "Heater pump head"
+  sensor gives the same value as a pressure in kPa, so you can pick the display unit in HA (bar,
+  mbar, psi, …) in the entity settings. The select keeps its options (3.0 … 7.5), so existing
+  automations still match. Thanks to the forum for pointing to the manual (it's the Viessmann
+  Vitotron 100 VMN3 manual, which is the same boiler).
+
 **v2.6 (2026-12-12)**
 - **Words are read with `S_WORD_S` / `U_WORD_S`.** ESPHome 2026.8 added value types that swap the two
   bytes of a register, which is exactly how the Kospel sends its words. All 86 sensor reads use them
