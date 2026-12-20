@@ -269,6 +269,8 @@ modbus:
   # 600 ms default idle gap after every transaction saturated the hub (~0.65 s per poll, mb_read latency
   # ~26 s, no idle windows for the raw broadcasts). The C.MI runs ~60 transactions in 9 s, so the devices
   # are fine with short gaps. (2026-10-08)
+  # This is the only command spacing: since ESPHome 2026.8 modbus_controller's command_throttle is
+  # ignored (and rejected from 2027.2), so the controllers below don't set it.
   turnaround_time: 50ms
 # Auto-polling (stable). The bus-owner switch pauses/resumes these via stop_poller()/start_poller()
 # so the ESP goes fully silent when the C.MI takes the bus (no manual-update queue pileups).
@@ -277,12 +279,10 @@ modbus_controller:
     address: 101
     modbus_id: modbus_bus
     update_interval: 10s
-    command_throttle: 100ms
   - id: cmg3
     address: 105
     modbus_id: modbus_bus
     update_interval: 30s
-    command_throttle: 150ms
 '''
 
 MON = [
