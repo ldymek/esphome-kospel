@@ -1,8 +1,17 @@
 # Antifreeze override: forces heating when there is a frost risk, above any price steering.
 # Acts (and notifies) only when it changes something; never writes 12 °C while the setpoint read-back is unknown.
+#
+# A numeric_state trigger fires only when the value CROSSES its threshold. If the value is already below
+# it when the trigger is set up (HA start, automation reload, saving an edit), it does not fire until the
+# value rises above and drops again. So the start, reload and 15-minute triggers below re-check the current
+# values, and the condition makes every trigger act only while a frost condition holds right now.
+# Trade-off: on those re-check paths, one outside reading below 2 °C is enough (no 15-minute hold).
+# The actions are idempotent, so re-checking is harmless. (v2.6.2, thanks to the HA forum)
 alias: 'Kospel: ochrona przeciwmrozowa (ESP)'
 description: 'Awaryjne wymuszenie ogrzewania przy ryzyku mrozu — nadrzędne wobec sterowania cenowego. 2026-10-17:
-  działa i powiadamia tylko, gdy coś zmienia; nie zapisuje 12 °C, gdy odczyt nastawy jest nieznany.'
+  działa i powiadamia tylko, gdy coś zmienia; nie zapisuje 12 °C, gdy odczyt nastawy jest nieznany. 2026-12-20:
+  sprawdza też po starcie HA, po przeładowaniu automatyzacji i co 15 min (wyzwalacz progowy nie działa, gdy
+  wartość już jest poniżej progu).'
 triggers:
 - platform: numeric_state
   entity_id: sensor.kc868_heater_heater_outside_temp
@@ -15,7 +24,18 @@ triggers:
 - platform: numeric_state
   entity_id: sensor.kc868_heater_heater_co_inlet_temp
   below: 6
-conditions: []
+- platform: homeassistant
+  event: start
+- platform: event
+  event_type: automation_reloaded
+- platform: time_pattern
+  minutes: /15
+conditions:
+- condition: template
+  value_template: >-
+    {{ states('sensor.kc868_heater_heater_outside_temp')|float(99) < 2
+       or states('sensor.kc868_heater_heater_room_temp')|float(99) < 7
+       or states('sensor.kc868_heater_heater_co_inlet_temp')|float(99) < 6 }}
 actions:
 - variables:
     tryb_zmiana: '{{ not is_state(''select.kc868_heater_heater_mode'', ''winter'') }}'
@@ -51,3 +71,4 @@ actions:
         }}°C, zasilanie CO {{ states('sensor.kc868_heater_heater_co_inlet_temp') }}°C).{{ ' Wymuszono tryb zimowy.'
         if tryb_zmiana else '' }}{{ ' Nastawa Komfort podniesiona do 12 °C.' if komfort_zmiana else '' }}
 mode: single
+max_exceeded: silent

@@ -262,6 +262,18 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
 
 ## Changelog
 
+**v2.6.2 (2026-12-20)**
+- **The antifreeze automation also re-checks after a restart.** A threshold trigger fires only when the
+  value crosses the threshold. If it was already below (outside < 2 °C, room < 7 °C or heating inlet
+  < 6 °C) when HA started or the automation was reloaded or edited, nothing happened until the value
+  rose and dropped again. `kospel_antifreeze` now also runs on HA start, on automation reload and every
+  15 minutes, and a condition on the current values guards every path. On those re-check paths, one
+  outside reading below 2 °C is enough (no 15-minute hold); the actions only change something when
+  needed, so repeating them is harmless. Thanks to the forum for the report.
+- **No `command_throttle`.** Since ESPHome 2026.8 the modbus_controller option is ignored (with a
+  warning), and from 2027.2 it will fail the build. Command spacing is the hub's `turnaround_time`,
+  which this config already sets (50 ms), so the firmware behaves exactly as before.
+
 **v2.6.1 (2026-12-13)**
 - **Pump head is shown in metres.** The service manual gives the pump head in metres of water
   ("h – pump head [m]"); the firmware labelled it kPa, so "7.5 kPa" really meant 7.5 m (73.5 kPa).

@@ -273,6 +273,19 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
 
 ## Historia zmian
 
+**v2.6.2 (2026-12-20)**
+- **Automatyzacja przeciwmrozowa sprawdza też po restarcie.** Wyzwalacz progowy działa tylko wtedy, gdy
+  wartość przekracza próg. Jeśli już była poniżej (na zewnątrz < 2 °C, w pokoju < 7 °C albo zasilanie
+  CO < 6 °C) w chwili startu HA, przeładowania lub edycji automatyzacji, nic się nie działo, dopóki
+  wartość nie wzrosła i znów nie spadła. `kospel_antifreeze` uruchamia się teraz także po starcie HA, po
+  przeładowaniu automatyzacji i co 15 minut, a warunek na bieżących wartościach pilnuje każdej ścieżki.
+  Na tych ścieżkach wystarczy jeden odczyt poniżej 2 °C na zewnątrz (bez 15-minutowego opóźnienia);
+  akcje zmieniają coś tylko wtedy, gdy trzeba, więc ich powtarzanie niczego nie psuje. Dzięki za
+  zgłoszenie na forum.
+- **Bez `command_throttle`.** Od ESPHome 2026.8 ta opcja modbus_controller jest ignorowana (z
+  ostrzeżeniem), a od 2027.2 kompilacja się na niej zatrzyma. Odstępy między komendami ustawia
+  `turnaround_time` w hubie, które ta konfiguracja już ma (50 ms), więc firmware działa tak samo.
+
 **v2.6.1 (2026-12-13)**
 - **Wysokość podnoszenia pompy jest w metrach.** Instrukcja serwisowa podaje ją w metrach słupa wody
   („h – wysokość podnoszenia [m]”); firmware podpisywał ją jako kPa, więc „7.5 kPa” oznaczało
