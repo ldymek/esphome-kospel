@@ -116,7 +116,7 @@ Enable packages in `configuration.yaml`, then copy from `homeassistant/packages/
   entity. Totals live in long-term statistics → season billing = end minus start.
 
 `homeassistant/automations/` (paste each into a new automation in YAML mode) — power/price and
-critical-alarm pushes, antifreeze override, heating-curve sync boiler ↔ C.MG3, airing resume, TRV
+critical-alarm pushes (plus their re-check after an HA start), antifreeze override, heating-curve sync boiler ↔ C.MG3, airing resume, TRV
 battery/stale-alarm/setpoint schedule. `homeassistant/scripts/` holds the *za zimno / za ciepło /
 reset* curve buttons the dashboards call. Replace `notify.mobile_app_luke_iphone` with your phone.
 
@@ -261,6 +261,22 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   are the final gate for every author.
 
 ## Changelog
+
+**v2.6.3 (2026-12-26)**
+- **Critical alerts are no longer lost around an HA restart.** An alarm, error code, low pressure, cold tank
+  or offline ESP that was already there when HA started (or automations were reloaded) never triggered
+  `heater_critical_notify`. The new `heater_critical_recheck` looks at the current values on HA start, on
+  automation reload and every 15 minutes, and reports a fault that persists: at most once per 24 hours for
+  each kind of fault (6 hours after a restart).
+- **Low pressure is no longer silenced by other alerts.** Its 6-hour limit counted from the last alert of any
+  kind; now it counts from the last pressure alert.
+- **CO energy and cost are counted in full.** `packages/kospel_energia.yaml` skipped the first 45 seconds of
+  every CO start. The boiler starts about 100 times a day, so 10–13 % of the CO energy was missing (8–12 kWh a
+  day, measured), and the CO cost was too low by the same share. CO + CWU now equal the boiler's total. Past
+  values stay as they are, so expect a step up from the day you update.
+- **New helper:** both alert automations need `input_text.kospel_alerty_pamiec` (in `packages/kospel_helpers.yaml`).
+- **`kospel_antifreeze`:** the condition on the current values now applies only to the re-check triggers, so
+  a threshold changed in one place only can't block the automation. Thanks to EFRUvrVGE9 on the forum.
 
 **v2.6.2 (2026-12-20)**
 - **The antifreeze automation also re-checks after a restart.** A threshold trigger fires only when the

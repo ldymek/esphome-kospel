@@ -4,7 +4,8 @@
 # A numeric_state trigger fires only when the value CROSSES its threshold. If the value is already below
 # it when the trigger is set up (HA start, automation reload, saving an edit), it does not fire until the
 # value rises above and drops again. So the start, reload and 15-minute triggers below re-check the current
-# values, and the condition makes every trigger act only while a frost condition holds right now.
+# values: they share the id "kontrola", and the condition applies to that id only. A threshold trigger that
+# has just fired needs no second check, so changing a threshold there cannot be blocked by the template. (v2.6.3)
 # Trade-off: on those re-check paths, one outside reading below 2 °C is enough (no 15-minute hold).
 # The actions are idempotent, so re-checking is harmless. (v2.6.2, thanks to the HA forum)
 alias: 'Kospel: ochrona przeciwmrozowa (ESP)'
@@ -26,14 +27,18 @@ triggers:
   below: 6
 - platform: homeassistant
   event: start
+  id: kontrola
 - platform: event
   event_type: automation_reloaded
+  id: kontrola
 - platform: time_pattern
   minutes: /15
+  id: kontrola
 conditions:
 - condition: template
   value_template: >-
-    {{ states('sensor.kc868_heater_heater_outside_temp')|float(99) < 2
+    {{ trigger.id != 'kontrola'
+       or states('sensor.kc868_heater_heater_outside_temp')|float(99) < 2
        or states('sensor.kc868_heater_heater_room_temp')|float(99) < 7
        or states('sensor.kc868_heater_heater_co_inlet_temp')|float(99) < 6 }}
 actions:

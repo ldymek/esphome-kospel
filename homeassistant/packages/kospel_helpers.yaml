@@ -129,3 +129,7 @@ input_text:
     name: "AI — polecenie (rozmowa z asystentem)"
     max: 255
     icon: mdi:chat-question-outline
+  kospel_alerty_pamiec:                    # written by heater_critical_notify / heater_critical_recheck
+    name: "Kocioł — kiedy wysłano alerty (pamięć)"
+    max: 255
+    icon: mdi:bell-sleep
