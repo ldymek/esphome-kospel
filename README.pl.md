@@ -122,7 +122,7 @@ Włącz packages w `configuration.yaml`, potem skopiuj z `homeassistant/packages
   minus początek.
 
 `homeassistant/automations/` (każdy plik wklej jako nową automatyzację w trybie YAML) — powiadomienia
-o mocy/cenie i awariach, ochrona przeciwmrozowa, synchronizacja krzywej kocioł ↔ C.MG3, wznowienie CO po
+o mocy/cenie i awariach (oraz ich kontrola po starcie HA), ochrona przeciwmrozowa, synchronizacja krzywej kocioł ↔ C.MG3, wznowienie CO po
 wietrzeniu, TRV: baterie / zawieszone alarmy / harmonogram nastaw. `homeassistant/scripts/` to przyciski
 krzywej *za zimno / za ciepło / reset*, których używają dashboardy. Zamień
 `notify.mobile_app_luke_iphone` na swój telefon.
@@ -272,6 +272,18 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   są ostatnią bramką dla każdego autora.
 
 ## Historia zmian
+
+**v2.6.3 (2026-12-26)**
+- **Krytyczne alerty nie giną już przy restarcie HA.** Alarm, kod błędu, niskie ciśnienie, zimny zasobnik albo
+  niedostępny ESP, które trwały już w chwili startu HA (lub przeładowania automatyzacji), nigdy nie uruchamiały
+  `heater_critical_notify`. Nowa `heater_critical_recheck` sprawdza bieżące wartości po starcie HA, po
+  przeładowaniu automatyzacji i co 15 minut, i zgłasza awarię, która się utrzymuje: każdy rodzaj najwyżej raz
+  na 24 godziny (po restarcie: 6 godzin).
+- **Inne alerty nie wyciszają już alertu o ciśnieniu.** Limit 6 godzin liczył się od ostatniego alertu dowolnego
+  rodzaju; teraz liczy się od ostatniego alertu o ciśnieniu.
+- **Nowy pomocnik:** obie automatyzacje wymagają `input_text.kospel_alerty_pamiec` (w `packages/kospel_helpers.yaml`).
+- **`kospel_antifreeze`:** warunek na bieżących wartościach dotyczy teraz tylko wyzwalaczy kontrolnych, więc próg
+  zmieniony tylko w jednym miejscu nie zablokuje automatyzacji. Podziękowania dla EFRUvrVGE9 z forum.
 
 **v2.6.2 (2026-12-20)**
 - **Automatyzacja przeciwmrozowa sprawdza też po restarcie.** Wyzwalacz progowy działa tylko wtedy, gdy

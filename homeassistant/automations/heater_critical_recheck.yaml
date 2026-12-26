@@ -1,0 +1,96 @@
+# Second line of defence for heater_critical_notify.yaml: faults that are already there when HA starts.
+# State and threshold triggers fire on a change. An alarm, low pressure, a cold tank or an offline ESP that began while
+# HA was down (or during an automation reload) therefore never triggers. This one looks at the current values on HA start,
+# on automation reload and every 15 minutes, waits as long as the other automation does, and notifies if the fault is still there.
+# The same kind of fault is reported at most once per 24 h (6 h after an HA start). One fault per run, the most serious first.
+# Needs input_text.kospel_alerty_pamiec (packages/kospel_helpers.yaml); without it the automation does nothing.
+# Replace notify.mobile_app_luke_iphone with your phone's notify service (notify.mobile_app_<device>).
+alias: Kocioł — kontrola trwających awarii (push)
+description: 'Uzupełnia „Kocioł — awaria / ciśnienie / zimny zasobnik”: wyzwalacz progowy ani stanowy nie działa, gdy awaria
+  już trwa w chwili startu HA lub przeładowania automatyzacji. Po starcie, po przeładowaniu i co 15 min sprawdza alarm, kod
+  błędu, ESP, zimny zasobnik i ciśnienie; powiadamia, gdy stan utrzyma się tyle, co w tamtej automatyzacji. Ten sam problem
+  najwyżej raz na 24 h (po starcie HA: 6 h) — pamięć w input_text.kospel_alerty_pamiec.'
+triggers:
+- trigger: homeassistant
+  event: start
+  id: start
+- trigger: event
+  event_type: automation_reloaded
+  id: start
+- trigger: time_pattern
+  minutes: /15
+  id: okresowo
+conditions:
+- condition: template
+  value_template: '{{ states.input_text.kospel_alerty_pamiec is not none and kandydat in czas_min }}'
+actions:
+- wait_template: >-
+    {{ not ((kandydat == 'alarm' and is_state('binary_sensor.kc868_heater_heater_alarm', 'on'))
+       or (kandydat == 'error' and states('sensor.kc868_heater_heater_error') not in ['OK', 'unknown', 'unavailable', ''])
+       or (kandydat == 'esp' and states('sensor.kc868_heater_heater_dhw_temp') in ['unavailable', 'unknown'])
+       or (kandydat == 'zimny' and states('sensor.kc868_heater_heater_dhw_temp') | float(99) < 28)
+       or (kandydat == 'cisnienie' and states('sensor.kc868_heater_heater_water_pressure') | float(99) < 0.75)) }}
+  timeout:
+    minutes: '{{ czas_min[kandydat] }}'
+- condition: template
+  value_template: >-
+    {{ not wait.completed and as_timestamp(now()) - (states('input_text.kospel_alerty_pamiec')
+       | regex_findall(kandydat ~ ':([0-9]+)') | first | default(0) | int) > 3600 }}
+- action: notify.mobile_app_luke_iphone
+  data:
+    title: Kocioł — uwaga
+    message: '{{ opis }}'
+    data:
+      tag: kociol_{{ kandydat }}
+      group: kociol
+      url: /lovelace-grzejniki/kociol
+      push:
+        sound:
+          name: default
+          critical: 1
+          volume: 0.8
+        interruption-level: time-sensitive
+      channel: alarm
+      importance: high
+- action: persistent_notification.create
+  data:
+    notification_id: kociol_{{ kandydat }}
+    title: Kocioł — uwaga
+    message: '{{ opis }}'
+- action: input_text.set_value
+  target:
+    entity_id: input_text.kospel_alerty_pamiec
+  data:
+    value: >-
+      {{ (states('input_text.kospel_alerty_pamiec').split(' ') | select('search', ':') | reject('match', kandydat ~ ':') | list
+          + [kandydat ~ ':' ~ (as_timestamp(now()) | int)]) | join(' ') }}
+mode: single
+max_exceeded: silent
+variables:
+  czas_min:
+    alarm: 2
+    error: 2
+    esp: 10
+    zimny: 20
+    cisnienie: 15
+  kandydat: >-
+    {% set pamiec = states('input_text.kospel_alerty_pamiec') %}
+    {% set limit = 21600 if trigger.id == 'start' else 86400 %}
+    {% set trwa = {'alarm': is_state('binary_sensor.kc868_heater_heater_alarm', 'on'),
+                   'error': states('sensor.kc868_heater_heater_error') not in ['OK', 'unknown', 'unavailable', ''],
+                   'esp': states('sensor.kc868_heater_heater_dhw_temp') in ['unavailable', 'unknown'],
+                   'zimny': states('sensor.kc868_heater_heater_dhw_temp') | float(99) < 28,
+                   'cisnienie': states('sensor.kc868_heater_heater_water_pressure') | float(99) < 0.75} %}
+    {% set ns = namespace(k='brak') %}
+    {% for id, jest in trwa.items() if jest and ns.k == 'brak'
+       and as_timestamp(now()) - (pamiec | regex_findall(id ~ ':([0-9]+)') | first | default(0) | int) > limit %}
+    {% if ns.k == 'brak' %}{% set ns.k = id %}{% endif %}
+    {% endfor %}
+    {{ ns.k }}
+  opis: >-
+    {% set e = states('sensor.kc868_heater_heater_error') %}
+    {{ {'alarm': 'ALARM kotła: ' ~ e, 'error': 'Błąd kotła: ' ~ e ~ ' (kod ' ~ states('sensor.kc868_heater_heater_error_code') ~ ')',
+        'esp': 'Sterownik ESP kotła niedostępny — sprawdź zasilanie / WiFi',
+        'zimny': 'Zimny zasobnik CWU: ' ~ states('sensor.kc868_heater_heater_dhw_temp') ~ ' °C — brak ciepłej wody',
+        'cisnienie': 'Niskie ciśnienie w instalacji: ' ~ states('sensor.kc868_heater_heater_water_pressure')
+                     ~ ' bar — dopuść wodę do ~1.2 bar'}.get(kandydat, '') ~ ' (stan trwa, wykryto przy kontroli)' }}
