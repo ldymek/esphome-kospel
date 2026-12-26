@@ -270,7 +270,11 @@ procedure — see **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   each kind of fault (6 hours after a restart).
 - **Low pressure is no longer silenced by other alerts.** Its 6-hour limit counted from the last alert of any
   kind; now it counts from the last pressure alert.
-- **New helper:** both automations need `input_text.kospel_alerty_pamiec` (in `packages/kospel_helpers.yaml`).
+- **CO energy and cost are counted in full.** `packages/kospel_energia.yaml` skipped the first 45 seconds of
+  every CO start. The boiler starts about 100 times a day, so 10–13 % of the CO energy was missing (8–12 kWh a
+  day, measured), and the CO cost was too low by the same share. CO + CWU now equal the boiler's total. Past
+  values stay as they are, so expect a step up from the day you update.
+- **New helper:** both alert automations need `input_text.kospel_alerty_pamiec` (in `packages/kospel_helpers.yaml`).
 - **`kospel_antifreeze`:** the condition on the current values now applies only to the re-check triggers, so
   a threshold changed in one place only can't block the automation. Thanks to EFRUvrVGE9 on the forum.
 

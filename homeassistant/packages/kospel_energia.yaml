@@ -13,6 +13,7 @@ template:
       # even though it is really CWU — that misattributed CO ~12 kW spikes to zero-duration CO runs
       # (found 2026-09-29: moc_co showed 12 kW blips but energia_co barely moved). delay_on requires
       # the condition to hold continuously before CO counts, which absorbs those transition glitches.
+      # Since v2.6.3 this flag is for display / your own automations only; the energy split does not use it.
       - name: "Kospel CO aktywne"
         unique_id: kospel_co_aktywne
         availability: >
@@ -33,10 +34,12 @@ template:
         # CO = everything the boiler burns that is NOT charging the DHW tank. The boiler's own co_demand
         # flag cannot be used: with an external room regulator / C.MG3 ("Źródło ciepła") it never asserts,
         # so CO energy read 0 while real heating kWh went uncounted (found 2026-09-25).
-        # Gated on the debounced kospel_co_aktywne so DHW-transition glitches do not count (2026-09-29).
+        # NOT gated on the 45 s-debounced kospel_co_aktywne any more (v2.6.3): the boiler starts CO in short on/off
+        # steps (~100 a day), so the debounce lost 8-12 kWh/day, 10-13 % of CO (measured 2026-12-18..21), and the
+        # cost below with it. A one-sample DHW transition now counts as CO; CO + CWU = the boiler's total.
         state: >
           {% set p = states('sensor.kc868_heater_heater_power_now') | float(0) %}
-          {{ p if is_state('binary_sensor.kospel_co_aktywne', 'on') else 0 }}
+          {{ 0 if is_state('binary_sensor.kc868_heater_heater_dhw_demand', 'on') else p }}
       - name: "Kospel moc CWU"
         unique_id: kospel_moc_cwu
         unit_of_measurement: "kW"

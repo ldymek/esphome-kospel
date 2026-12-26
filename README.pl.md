@@ -281,7 +281,11 @@ odzysku — patrz **[docs/CONFIG-FLAGS.md](docs/CONFIG-FLAGS.md)**.
   na 24 godziny (po restarcie: 6 godzin).
 - **Inne alerty nie wyciszają już alertu o ciśnieniu.** Limit 6 godzin liczył się od ostatniego alertu dowolnego
   rodzaju; teraz liczy się od ostatniego alertu o ciśnieniu.
-- **Nowy pomocnik:** obie automatyzacje wymagają `input_text.kospel_alerty_pamiec` (w `packages/kospel_helpers.yaml`).
+- **Energia i koszt CO liczone w całości.** `packages/kospel_energia.yaml` pomijał pierwsze 45 sekund każdego
+  startu CO. Kocioł startuje około 100 razy na dobę, więc brakowało 10–13 % energii CO (zmierzone: 8–12 kWh
+  dziennie), a koszt CO był zaniżony o tyle samo. CO + CWU daje teraz tyle, co cały kocioł. Dane historyczne się
+  nie zmienią, więc od dnia aktualizacji zużycie będzie wyższe.
+- **Nowy pomocnik:** obie automatyzacje alertów wymagają `input_text.kospel_alerty_pamiec` (w `packages/kospel_helpers.yaml`).
 - **`kospel_antifreeze`:** warunek na bieżących wartościach dotyczy teraz tylko wyzwalaczy kontrolnych, więc próg
   zmieniony tylko w jednym miejscu nie zablokuje automatyzacji. Podziękowania dla EFRUvrVGE9 z forum.
 
